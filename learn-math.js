@@ -232,6 +232,10 @@ function clockSVG(h,m,o){
     const ha=(h%12)*30+m*.5,ma=m*6,hp=pt(ha,52),mp=pt(ma,86);
     if(!o.onlymin)s+=`<line x1="${cx}" y1="${cy}" x2="${hp[0].toFixed(1)}" y2="${hp[1].toFixed(1)}" stroke="${INK}" stroke-width="11" stroke-linecap="round"/>`;
     s+=`<line x1="${cx}" y1="${cy}" x2="${mp[0].toFixed(1)}" y2="${mp[1].toFixed(1)}" stroke="#e11d48" stroke-width="6" stroke-linecap="round"/>`;
+    if(o.knobs){ // round handles on the tips so the hands can be dragged
+      if(!o.onlymin)s+=`<circle cx="${hp[0].toFixed(1)}" cy="${hp[1].toFixed(1)}" r="12" fill="${INK}" stroke="#fff" stroke-width="3"/>`;
+      s+=`<circle cx="${mp[0].toFixed(1)}" cy="${mp[1].toFixed(1)}" r="12" fill="#e11d48" stroke="#fff" stroke-width="3"/>`;
+    }
   }
   s+=`<circle cx="${cx}" cy="${cy}" r="8" fill="${INK}"/>`;
   if(o.legend)s+=`<line x1="40" y1="300" x2="76" y2="300" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><text x="88" y="307" font-size="19" font-weight="900" fill="${INK}">short hand = hour</text><line x1="40" y1="326" x2="76" y2="326" stroke="#e11d48" stroke-width="6" stroke-linecap="round"/><text x="88" y="333" font-size="19" font-weight="900" fill="#e11d48">long hand = minutes</text>`;
@@ -251,7 +255,24 @@ function setClockStep(h,m,text){
     pic:clockSVG(12,0,{ring:true}),
     draw(ctx){
       let ch=12,cm=0;
-      const upd=()=>{ctx.pic.innerHTML=clockSVG(ch,cm,{ring:true});};
+      const upd=()=>{ctx.pic.innerHTML=clockSVG(ch,cm,{ring:true,knobs:true});};
+      /* drag the hands: grab the round knob (or the hand) and turn it; hours snap to the hour, minutes snap to every 5 */
+      const pic=ctx.pic;pic.style.touchAction='none';pic.style.cursor='grab';
+      const dif=(a,b)=>Math.abs(((a-b+540)%360)-180);
+      const where=e=>{const sv=pic.querySelector('svg');if(!sv)return null;const r=sv.getBoundingClientRect(),s=Math.min(r.width,r.height)/280;
+        const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
+        return {d:Math.hypot(dx,dy)/s,a:(Math.atan2(dx,-dy)*180/Math.PI+360)%360};};
+      let grab=null;
+      pic.onpointerdown=e=>{const w=where(e);if(!w||w.d>135||w.d<8)return;
+        const ha=(ch%12)*30+cm*.5,ma=cm*6;
+        grab=w.d>62?'m':(dif(w.a,ma)<14&&w.d>38?'m':(dif(w.a,ha)<=dif(w.a,ma)||w.d<=62?'h':'m'));
+        try{pic.setPointerCapture(e.pointerId);}catch(x){}
+        e.preventDefault();pic.onpointermove(e);};
+      pic.onpointermove=e=>{if(!grab)return;const w=where(e);if(!w)return;
+        if(grab==='m'){const v=(Math.round(w.a/30)*5)%60;if(v!==cm){cm=v;upd();}}
+        else{let v=Math.round(((w.a-cm*.5+360)%360)/30)%12;v=v===0?12:v;if(v!==ch){ch=v;upd();}}
+        e.preventDefault();};
+      pic.onpointerup=pic.onpointercancel=()=>{grab=null;};
       const row=document.createElement('div');row.className='lr-row';
       const B=(t,f)=>{const b=document.createElement('button');b.className='lr-sm';b.innerHTML=t;b.onclick=()=>{f();sfx('ok');upd();};row.appendChild(b);};
       B('Hour &#9650;',()=>{ch=ch%12+1;});B('Hour &#9660;',()=>{ch=(ch+10)%12+1;});
@@ -262,7 +283,9 @@ function setClockStep(h,m,text){
         else if(ch!==h)ctx.wrong('Check the hour. The short hand should point to '+h+'.');
         else ctx.wrong('Check the minutes. The long hand should be on '+(m/5)+', that is '+m+' minutes.');
       };row.appendChild(ok);
-      ctx.op.appendChild(row);upd();
+      ctx.op.appendChild(row);
+      const tip=document.createElement('div');tip.style.cssText='margin-top:6px;font-weight:800;opacity:.7;font-size:clamp(14px,2.4vmin,20px);text-align:center';tip.textContent='You can also drag the round handles on the hands!';ctx.op.appendChild(tip);
+      upd();
     }};
 }
 function clockQuiz(){
