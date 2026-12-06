@@ -3019,8 +3019,9 @@ function learnSay(){
   const atEnd=LN.i>=LN.list.length;
   const c=LN.list[LN.i];
   let seq;
-  if(atEnd)seq=LN.list.reduce((a,x)=>a.concat([[x.zh,'zh-CN'],[sp(x.en),'en-US']]),[]); // the whole week / year, in order
-  else seq=[[c.zh,'zh-CN'],[sp(c.en),'en-US'],[c.zh,'zh-CN']];
+  const zhOnly=MIC.on&&(LN.kind==='phrases'||LN.kind==='months'); // speaking-check lessons: Chinese only, the English stays on screen
+  if(atEnd)seq=LN.list.reduce((a,x)=>a.concat(zhOnly?[[x.zh,'zh-CN']]:[[x.zh,'zh-CN'],[sp(x.en),'en-US']]),[]); // the whole week / year, in order
+  else seq=zhOnly?[[c.zh,'zh-CN']]:[[c.zh,'zh-CN'],[sp(c.en),'en-US'],[c.zh,'zh-CN']];
   if(LN.hello){seq.unshift(['你好，'+WHO+'！','zh-CN']);LN.hello=false;}
   const tag=++LN.tag;
   const fin=()=>{
