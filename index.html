@@ -559,7 +559,7 @@ td{padding:7px 4px;border-top:1px solid #dcecf7}
       <div id="lnEn"></div>
       <div id="lnStrip"></div>
       <button class="cta" id="lnSay">&#128266; Hear it</button>
-      <button class="cta alt" id="lnMic" style="display:none">&#127908; Say it</button>
+      <button class="cta alt" id="lnMic" style="display:none">&#127908; Say it</button><div id="vdbg" hidden style="font:11px/1.3 monospace;opacity:.7;margin-top:6px;word-break:break-all"></div>
       <div id="lnScore"></div>
       <p id="lnTip"></p>
     </div>
@@ -1099,25 +1099,27 @@ function zhApply(u,vo,lang){
 function zhBadList(){try{if(!store.get('sf-zhreset1',0)){store.set('sf-zhbad',[]);store.set('sf-zhreset1',1);}}catch(e){}const b=store.get('sf-zhbad',[]);return Array.isArray(b)?b:[];}
 function zhMarkBad(n){const b=zhBadList();if(b.indexOf(n)<0){b.push(n);store.set('sf-zhbad',b);}}
 function zhNext(vo){const vs=zhOptions(window.speechSynthesis.getVoices()).filter(v=>!vo||v.name!==vo.name);const bad=zhBadList();return vs.find(v=>bad.indexOf(v.name)<0)||vs[0]||null;}
+const ZH_OK={}; /* Chinese voices that have really started speaking at least once this session: never swap or blacklist these */
+function dbg(m){try{const d=document.getElementById('vdbg');if(d&&/debug/.test(location.hash)){d.hidden=false;d.textContent=(m+' | '+d.textContent).slice(0,420);}}catch(e){}}
 function zhWatch(u,vo,text,onNew){
   if(!vo)return;
-  let st=false;u.onstart=()=>{st=true;};
+  let st=false;const prevStart=u.onstart;u.onstart=()=>{st=true;ZH_OK[vo.name]=true;if(prevStart)prevStart();};
   const afterMic=Date.now()-(window.__micEnd||0)<20000;
   setTimeout(()=>{
     if(st)return;
-    if(afterMic){ /* the iPad voice is just slow to wake up right after the microphone: say it again with the SAME voice, never swap it or mark it bad */
-      try{const ss=window.speechSynthesis;u.onend=null;u.onerror=null;ss.cancel();const u3=new SpeechSynthesisUtterance(text);u3.voice=vo;u3.lang=String(vo.lang||'zh-CN').replace('_','-');u3.rate=.8;u3.volume=1;if(onNew)onNew(u3);ss.speak(u3);}catch(e){}
+    if(afterMic||ZH_OK[vo.name]){ /* this voice works, it is just slow right now: say it again with the SAME voice, never swap it or mark it bad */
+      try{const ss=window.speechSynthesis;u.onend=null;u.onerror=null;ss.cancel();const u3=new SpeechSynthesisUtterance(text);u3.voice=vo;u3.lang=String(vo.lang||'zh-CN').replace('_','-');u3.rate=.8;u3.volume=1;u3.onstart=()=>{ZH_OK[vo.name]=true;};if(onNew)onNew(u3);setTimeout(()=>{try{ss.speak(u3);}catch(e){}},250);dbg('zh retry same voice');}catch(e){}
       return;
     }
     const alt=zhNext(vo);if(!alt)return;
     try{
       const ss=window.speechSynthesis;u.onend=null;u.onerror=null;ss.cancel();
       const u2=new SpeechSynthesisUtterance(text);u2.voice=alt;u2.lang=String(alt.lang||'zh-CN').replace('_','-');u2.rate=.8;u2.volume=1;
-      u2.onstart=()=>{zhMarkBad(vo.name);zhVoice=alt;};
+      u2.onstart=()=>{zhMarkBad(vo.name);zhVoice=alt;ZH_OK[alt.name]=true;};
       if(onNew)onNew(u2);
-      ss.speak(u2);
+      setTimeout(()=>{try{ss.speak(u2);}catch(e){}},250);dbg('zh swapped voice');
     }catch(e){}
-  },afterMic?6000:2600);
+  },afterMic?6000:(ZH_OK[vo.name]?4000:2600));
 }
 function bestVoice(vs,lang){
   if(lang==='zh'){const zv=zhOptions(vs),bad=zhBadList(),ok=v=>bad.indexOf(v.name)<0;const sv=store.get('sf-vzh2','');const mine=sv&&zv.find(v=>v.name===sv&&ok(v));return mine||zv.find(v=>/google/i.test(v.name)&&ok(v))||zv.find(v=>/ting/i.test(v.name)&&ok(v))||zv.find(ok)||zv[0]||null;} // always one voice ready: your saved pick, else a Google voice, else Ting-Ting, skipping any voice that stayed silent
@@ -1147,19 +1149,32 @@ function speakSeq(items,done){
     const ss=window.speechSynthesis;if(!ss){if(done)done();return;}
     if(!zhVoice&&!enVoice)pickVoice();
     if(ss.speaking||ss.pending)ss.cancel();
-    let i=0;
+    let i=0,prevZh=false;
     const next=()=>{
       if(tok!==seqTok)return;
       if(i>=items.length){if(done)done();return;}
       const it=items[i++],isEn=it[1]==='en-US',vo=isEn?enVoice:zhVoice;
-      const u=new SpeechSynthesisUtterance(it[0]);
-      if(isEn){u.lang=it[1];if(vo)u.voice=vo;}else zhApply(u,vo,it[1]);u.rate=isEn?.9:.8;u.volume=1;
-      let fired=false,wd=0;
-      const adv=()=>{if(fired)return;fired=true;clearTimeout(wd);setTimeout(next,260);};
-      u.onend=adv;u.onerror=adv;
-      wd=setTimeout(adv,7000); // if the browser never reports the end, keep going
-      if(!isEn)zhWatch(u,vo,it[0],u2=>{u2.onend=adv;u2.onerror=adv;});
-      ss.speak(u);
+      let tries=0;
+      const play=()=>{
+        if(tok!==seqTok)return;
+        const u=new SpeechSynthesisUtterance(it[0]);
+        if(isEn){u.lang=it[1];if(vo)u.voice=vo;}else zhApply(u,vo,it[1]);u.rate=isEn?.9:.8;u.volume=1;
+        let fired=false,wd=0,t0=0;
+        const adv=ev=>{
+          if(fired)return;fired=true;clearTimeout(wd);
+          const dur=t0?Date.now()-t0:0,why=ev&&ev.type==='error'?'err:'+(ev.error||''):'end';
+          dbg((isEn?'en':'zh')+(tries?'#2':'')+' '+why+' '+dur+'ms');
+          /* a Chinese line that started but stopped almost at once was cut off by the iPad: say it again once */
+          if(!isEn&&tries<1&&t0&&dur<200+it[0].length*90&&tok===seqTok){tries++;try{ss.cancel();}catch(e){}setTimeout(play,500);return;}
+          prevZh=!isEn;setTimeout(next,isEn?260:450);
+        };
+        u.onstart=()=>{t0=Date.now();if(!isEn&&vo)ZH_OK[vo.name]=true;};
+        u.onend=adv;u.onerror=adv;
+        wd=setTimeout(adv,7000); // if the browser never reports the end, keep going
+        if(!isEn)zhWatch(u,vo,it[0],u2=>{u2.onend=adv;u2.onerror=adv;});
+        ss.speak(u);
+      };
+      play();
     };
     next();
   }catch(e){if(done)done();}
