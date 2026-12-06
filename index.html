@@ -3011,7 +3011,7 @@ function startLearn(skipHello,kind){
 }
 // Hear-it is locked while anything is being spoken. Next only appears after the child taps Hear-it once the first playback is over.
 function learnBusy(b){
-  LN.busy=b;$('#lnSay').disabled=b||MIC.busy;if(LN.mic&&!LN.heard)$('#lnMic').disabled=b||MIC.busy;
+  LN.busy=b;$('#lnSay').disabled=b||MIC.busy;if(LN.mic)$('#lnMic').disabled=b||MIC.busy;
   const atEnd=LN.i>=LN.list.length;
   $('#lnSay').innerHTML=b?'&#128266; Listening...':atEnd?'&#128266; Hear them all':'&#128266; Hear it';
 }
@@ -3028,7 +3028,7 @@ function learnSay(){
     if(!LN||LN.tag!==tag)return;
     clearTimeout(LN.wd);learnBusy(false);
     if(atEnd){$('#lnTip').textContent='Now try the quiz!';return;}
-    if(LN.mic){if(!LN.heard){$('#lnMic').disabled=false;if(!LN.tries)$('#lnTip').textContent='Now tap the 🎤 and say it out loud!';}}
+    if(LN.mic){$('#lnMic').disabled=false;if(!LN.heard&&!LN.tries)$('#lnTip').textContent='Now tap the 🎤 and say it out loud!';}
     else if(LN.tapped){LN.heard=true;$('#lnNext').style.visibility='visible';$('#lnNext').disabled=false;$('#lnTip').textContent='Great! Tap Next.';}
     else $('#lnTip').textContent='Now tap \uD83D\uDD0A and say it out loud!';
   };
@@ -3063,7 +3063,7 @@ function learnShow(){
   $('#lnPy').textContent=opt.pinyin?c.py:'';
   $('#lnEn').textContent=c.en;
   const talk=opt.sound&&opt.voice;
-  LN.mic=MIC.on&&(LN.kind==='phrases'||LN.kind==='months');LN.tries=0;LN.best=0;LN.miss=0;if(!LN.scores)LN.scores=[];
+  LN.mic=MIC.on&&(LN.kind==='phrases'||LN.kind==='months');LN.tries=0;LN.best=0;LN.miss=0;LN.scored=false;if(!LN.scores)LN.scores=[];
   $('#lnMic').style.display=LN.mic?'':'none';$('#lnMic').disabled=true;$('#lnScore').textContent='';$('#lnScore').className='';
   LN.heard=!talk&&!LN.mic;LN.tapped=false;
   $('#lnTip').textContent='';
@@ -3128,7 +3128,7 @@ function micMsg(err){
   return 'The speaking check did not work ('+err+'). Tap Next, or tap the mic to try again.';
 }
 function lnMic(){
-  if(!LN||!LN.mic||MIC.busy||LN.busy||(LN.heard&&!LN.failed))return;
+  if(!LN||!LN.mic||MIC.busy||LN.busy)return;
   const c=LN.list[LN.i];if(!c)return;
   try{seqTok++;window.speechSynthesis.cancel();}catch(e){}
   let rec;try{rec=new SRec();}catch(e){lnMicOff('The speaking check cannot start on this iPad ('+((e&&e.name)||'error')+'). Tap Next.');return;}
@@ -3148,7 +3148,7 @@ function lnMic(){
     }else done('This page cannot use the microphone ('+why+'). Tap Next.');
   };
   const wd=setTimeout(()=>{if(ev.indexOf('audiostart')<0&&!got&&!dead)diag('mic never started');},3500);
-  const fin=()=>{clearTimeout(stopT);window.__micEnd=Date.now();MIC.busy=false;MIC.rec=null;$('#lnMic').innerHTML='&#127908; Say it';if(LN&&!LN.heard){$('#lnSay').disabled=false;$('#lnMic').disabled=false;}};
+  const fin=()=>{clearTimeout(stopT);window.__micEnd=Date.now();MIC.busy=false;MIC.rec=null;$('#lnMic').innerHTML='&#127908; Say it';if(LN&&!LN.busy){$('#lnSay').disabled=false;$('#lnMic').disabled=false;}};
   let last=null;
   rec.onresult=e=>{const r0=e.results[e.results.length-1];last=r0;if(r0.isFinal)handle(r0);};
   const handle=r=>{
@@ -3160,8 +3160,9 @@ function lnMic(){
     LN.tries++;LN.best=Math.max(LN.best||0,pct);
     $('#lnScore').textContent=pct+'%';$('#lnScore').className=pct>=80?'good':'';
     if(pct>=80||LN.tries>=2){
-      LN.heard=true;LN.failed=false;LN.scores.push(LN.best);lnShowNext();
-      $('#lnTip').textContent=pct>=80?'Great job! Tap Next.':'Nice try! Tap Next.';
+      if(LN.heard&&LN.scored)LN.scores[LN.scores.length-1]=LN.best;else LN.scores.push(LN.best);
+      LN.scored=true;LN.heard=true;LN.failed=false;lnShowNext();
+      $('#lnTip').textContent=pct>=80?'Great job! Tap Next, or tap the mic to try again.':'Nice try! Tap Next, or tap the mic to try again.';
     }else $('#lnTip').textContent='Good try! Tap the mic and say it one more time.';
   };
   rec.onerror=e=>{err=(e&&e.error)||'error';};
