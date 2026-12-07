@@ -44,6 +44,7 @@ var R=[
  [/^Set the clock to (\d+) (oh )?(\d+)\. Use the buttons to move the hands\.$/,function(m){return [P('Set the clock to'),N(m[1])].concat(m[2]?[P('oh'),N(m[3])]:MIN(m[3]),[P('Use the buttons to move the hands.')]);}],
  [/^Set the clock to (\d+) o'clock\. Use the buttons to move the hands\.$/,function(m){return [P('Set the clock to'),N(m[1]),P("o'clock."),P('Use the buttons to move the hands.')];}],
  [/^Set the clock to (quarter past|quarter to|half past) (\d+)\. Use the buttons to move the hands\.$/,function(m){return [P('Set the clock to '+m[1]),N(m[2]),P('Use the buttons to move the hands.')];}],
+ [/^You got (\d+) out of (\d+)!(?: (Awesome!|Keep practicing!))?$/,function(m){var a=[P('You got'),N(m[1]),P('out of'),N(m[2])];if(m[3])a.push(P(m[3]));return a;}],
  [/^Yes! (\d+) times (\d+) is (\d+) minutes\.$/,function(m){return [P('Yes!'),N(m[1]),P('times'),N(m[2]),P('is'),N(m[3]),P('minutes.')];}]
 ];
 function compose(text){
