@@ -57,7 +57,7 @@ function breakPic(){
 function stepsPic(){
   const row=(y,n,t)=>`<circle cx="50" cy="${y}" r="26" fill="${GOLD}"/>`+num(50,y+13,n,'#fff',36)+`<text x="96" y="${y+10}" font-size="24" font-weight="900" fill="${INK}" font-family="-apple-system,system-ui,sans-serif">${t}</text>`;
   return `<svg viewBox="0 0 560 230" xmlns="http://www.w3.org/2000/svg">`+
-    row(42,1,'Find the number close to 10')+row(115,2,'Break the other number to make 10')+row(188,3,'Add the ten and the rest')+`</svg>`;
+    row(42,1,'Find the bigger number (close to 10)')+row(115,2,'Break the smaller number to make 10')+row(188,3,'Add the ten and the rest')+`</svg>`;
 }
 const optsN=(right,pool)=>{
   let w=[];(pool||[]).forEach(v=>{if(v!==right&&v>=0&&w.indexOf(v)<0)w.push(v);});
@@ -99,7 +99,7 @@ function learn(){return [
   moveStep(9,6,'Tap a counter in the 6 to send it over to the 9 and make a ten.','Send <b>1</b> counter to the 9','Yes! The 9 became 10. Now the 6 is just 5.'),
   {t:'info',say:'9 plus 6 is the same as 10 plus 5. And 10 plus 5 is easy. It is 15! So 9 plus 6 equals 15.',text:'<b>9 + 6 = 10 + 5 = 15</b>',pic:pic2(10,5,{A:{from:9,col2:GOLD}})},
   {t:'info',say:'We broke the 6 into 1 and 5. The 1 made the 9 into a ten. Then we added the 5 that was left.',text:'Break the 6 into <b>1</b> and <b>5</b>',pic:breakPic()},
-  {t:'info',say:'Here are the steps. One. Find the number that is close to ten. Two. Break the other number to make a ten. Three. Add the ten and the rest.',text:'The <b>make ten</b> steps',pic:stepsPic()},
+  {t:'info',say:'Here are the steps. One. Find the bigger number. It is closer to ten. Two. Break the smaller number to make a ten. Three. Add the ten and the rest.',text:'The <b>make ten</b> steps',pic:stepsPic()},
   {t:'info',say:'Let us try 8 plus 5 together.',text:'<b>8 + 5</b> = ?',pic:pic2(8,5,{A:{hiEmpty:true}})},
   {t:'q',say:'8 plus 5. How many more does 8 need to make 10?',text:'<b>8 + 5</b>. How many more does 8 need to make 10?',pic:pic2(8,5,{A:{hiEmpty:true}}),opts:optsN(2,[1,3,5]),right:'Yes! 8 needs 2.',hint:'Count the empty boxes.'},
   {t:'q',say:'Take 2 from the 5. How many are left?',text:'Take <b>2</b> from the 5. How many are left?',pic:pic2(8,5,{A:{hiEmpty:true},B:{hi:[3,4]}}),opts:optsN(3,[2,4,5]),right:'Yes! 3 are left.',hint:'Count how many are left.'},
@@ -107,6 +107,7 @@ function learn(){return [
   {t:'q',say:'7 plus 6. How many more does 7 need to make 10?',text:'<b>7 + 6</b>. How many more does 7 need to make 10?',pic:pic2(7,6,{A:{hiEmpty:true}}),opts:optsN(3,[2,4,1]),right:'Yes! 7 needs 3.',hint:'Count the empty boxes.'},
   {t:'q',say:'Take 3 from the 6. How many are left?',text:'Take <b>3</b> from the 6. How many are left?',pic:pic2(7,6,{A:{hiEmpty:true},B:{hi:[3,4,5]}}),opts:optsN(3,[2,4,6]),right:'Yes! 3 are left.',hint:'Count how many are left.'},
   {t:'q',say:'Now add. 10 plus 3 equals what?',text:'Now add. <b>10 + 3</b> = ?',pic:pic2(10,3,{A:{from:7,col2:GOLD}}),opts:optsN(13,[12,14,11]),right:'Yes! 7 + 6 = 13.',hint:'Add the ten and the rest.'},
+  {t:'q',say:'5 plus 8. Which number is closer to ten?',text:'<b>5 + 8</b>. Which number is closer to ten?',pic:pic2(5,8),opts:[{h:'5',ok:false},{h:'8',ok:true}],right:'Yes! Fill up the 8 to make ten.',hint:'Look for the bigger number.'},
   {t:'info',say:'Teen numbers have a ten hiding inside. Look at 15. It is 10 and 5.',text:'<b>15 = 10 + 5</b>',pic:pic2(10,5,{sign:'+'})},
   {t:'q',say:'13 is 10 and how many?',text:'<b>13</b> is 10 and how many?',pic:pic2(10,3),opts:optsN(3,[2,4,1]),right:'Yes! 13 is 10 and 3.',hint:'Take the ten away.'},
   {t:'q',say:'17 is 10 and how many?',text:'<b>17</b> is 10 and how many?',pic:pic2(10,7),opts:optsN(7,[6,8,3]),right:'Yes! 17 is 10 and 7.',hint:'Take the ten away.'}
@@ -123,7 +124,7 @@ function quiz(){
     return {t:'q',say:'Which pair makes 10?',text:'Which pair makes <b>10</b>?',opts:[{h:(sw?a:b)+' + '+(sw?b:a),ok:true}].concat(wr.map(h=>({h,ok:false}))),right:'Yes! '+a+' and '+b+' make 10.',hint:'Add the two numbers. Do they make 10?'};
   };
   const problem=()=>{
-    const a=pick([7,8,9]),nd=10-a,b=rnd(nd+1,9),ord=Math.random()<.5,p=ord?a:b,r=ord?b:a;
+    const a=pick([7,8,9]),nd=10-a,b=rnd(nd+1,a-1),ord=Math.random()<.5,p=ord?a:b,r=ord?b:a; /* a = the bigger number (closer to ten): fill it up. b = the smaller one: break it apart. */
     const left=b-nd;
     return [
       {t:'q',say:p+' plus '+r+'. How many more does '+a+' need to make 10?',text:'<b>'+p+' + '+r+'</b>. How many more does '+a+' need to make 10?',pic:pic2(p,r,ord?{A:{hiEmpty:true}}:{B:{hiEmpty:true}}),opts:optsN(nd,[nd+1,nd-1,nd+2]),right:'Yes! '+a+' needs '+nd+'.',hint:'Count the empty boxes.'},
