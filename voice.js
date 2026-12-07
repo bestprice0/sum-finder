@@ -45,6 +45,14 @@ var R=[
  [/^Set the clock to (\d+) o'clock\. Use the buttons to move the hands\.$/,function(m){return [P('Set the clock to'),N(m[1]),P("o'clock."),P('Use the buttons to move the hands.')];}],
  [/^Set the clock to (quarter past|quarter to|half past) (\d+)\. Use the buttons to move the hands\.$/,function(m){return [P('Set the clock to '+m[1]),N(m[2]),P('Use the buttons to move the hands.')];}],
  [/^You got (\d+) out of (\d+)!(?: (Awesome!|Keep practicing!))?$/,function(m){var a=[P('You got'),N(m[1]),P('out of'),N(m[2])];if(m[3])a.push(P(m[3]));return a;}],
+ [/^Yes! (\d+) and (\d+) make (\d+)\.$/,function(m){return [P('Yes!'),N(m[1]),P('and'),N(m[2]),P('make'),N(m[3])];}],
+ [/^(\d+) plus (\d+)\. How many more does (\d+) need to make 10\?$/,function(m){return [N(m[1]),P('plus'),N(m[2]),P('How many more does'),N(m[3]),P('need to make ten?')];}],
+ [/^Yes! (\d+) needs (\d+)\.$/,function(m){return [P('Yes!'),N(m[1]),P('needs'),N(m[2])];}],
+ [/^Take (\d+) from the (\d+)\. How many are left\?$/,function(m){return [P('Take'),N(m[1]),P('from the'),N(m[2]),P('How many are left?')];}],
+ [/^Yes! (\d+) are left\.$/,function(m){return [P('Yes!'),N(m[1]),P('are left.')];}],
+ [/^Now add\. 10 plus (\d+) equals what\?$/,function(m){return [P('Now add. Ten plus','now add ten plus'),N(m[1]),P('equals what?')];}],
+ [/^(\d+) is 10 and how many\?$/,function(m){return [N(m[1]),P('is ten and how many?')];}],
+ [/^Yes! (\d+) is 10 and (\d+)\.$/,function(m){return [P('Yes!'),N(m[1]),P('is ten and'),N(m[2])];}],
  [/^Yes! (\d+) times (\d+) is (\d+) minutes\.$/,function(m){return [P('Yes!'),N(m[1]),P('times'),N(m[2]),P('is'),N(m[3]),P('minutes.')];}]
 ];
 function compose(text){

@@ -6,6 +6,7 @@
 <script src="learn.js" defer></script>
 <script src="learn-math.js" defer></script>
 <script src="learn-eng.js" defer></script>
+<script src="learn-ten.js" defer></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -125,6 +126,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lv button.on,.lvx button.on{border-color:var(--orange);background:#fff7e6;box-shadow:0 6px 0 #e0a040}
 .lv button:active,.lvx button:active{transform:translateY(4px);box-shadow:0 2px 0 #8fc4ea}
 .lv small,.lvx small{font-size:.7em;font-weight:700;opacity:.7}
+.bprg{display:none;text-align:center;font-weight:800;font-size:clamp(16px,2.8vmin,26px);color:#b45309;background:#fff7e6;border:3px dashed var(--orange);border-radius:14px;padding:6px 10px}
+.bprg.on{display:block}
 .bpcard.n5 .bpnum{font-size:clamp(34px,min(6.6vmin,5.6dvh),66px)}
 .bpcard.n5 .fbox{height:clamp(38px,min(6.8vmin,5.4dvh),64px);min-width:clamp(120px,24vmin,220px)}
 
@@ -425,7 +428,7 @@ td{padding:7px 4px;border-top:1px solid #dcecf7}
       <button class="mode" data-mode="bp" data-cat="math">
         <div class="preview bpv"><div>351</div><div>+ 245</div><hr><div>596</div></div>
         <strong>Break Apart</strong>
-        <small>Add each place, then the answer. 5 levels. 5 per round.</small>
+        <small>Add or subtract each place. 10 levels. 5 per round.</small>
       </button>
       <button class="mode" data-mode="carrot" data-cat="math">
         <div class="preview" style="flex-direction:column;font-size:clamp(22px,4.6vmin,44px);line-height:1.15;text-align:center;white-space:nowrap">&#128048;<span>&#129365;&#129365;&#129365;</span></div>
@@ -456,6 +459,11 @@ td{padding:7px 4px;border-top:1px solid #dcecf7}
         <div class="preview" style="font-size:clamp(44px,11vmin,100px)">&#129513;</div>
         <strong>Word Problems</strong>
         <small>Read the story, then add or subtract.</small>
+      </button>
+      <button class="mode" data-mode="L:maketen" data-cat="math">
+        <div class="preview" style="font-size:clamp(44px,11vmin,100px)">&#128287;</div>
+        <strong>Make Ten</strong>
+        <small>Make a ten first to add faster.</small>
       </button>
       <button class="mode" data-mode="L:pos" data-cat="english">
         <div class="preview" style="font-size:clamp(44px,11vmin,100px)">&#128221;</div>
@@ -735,11 +743,30 @@ td{padding:7px 4px;border-top:1px solid #dcecf7}
     </div>
   </div>
 
-  <div id="levels" class="overlay">
+  <div id="bpop" class="overlay">
     <div class="card">
       <h2>Break Apart</h2>
-      <p class="sub">Pick a level</p>
+      <p class="sub">Add or subtract?</p>
       <div class="lv">
+        <button data-op="add"><b>&#10133; Addition</b><small>Add each place &nbsp;&middot;&nbsp; 351 + 245</small></button>
+        <button data-op="sub"><b>&#10134; Subtraction</b><small>Subtract each place &nbsp;&middot;&nbsp; 586 &minus; 243</small></button>
+      </div>
+      <div class="row" style="margin-top:14px"><button class="cta alt" id="opCancel" style="font-size:16px;padding:10px 18px">Cancel</button></div>
+    </div>
+  </div>
+
+  <div id="levels" class="overlay">
+    <div class="card">
+      <h2 id="lvTitle">Break Apart</h2>
+      <p class="sub">Break Apart &middot; pick a level</p>
+      <div class="lv" id="lvSub" style="display:none">
+        <button data-l="s1"><b>1 &middot; Tens</b><small>No borrowing &nbsp;&middot;&nbsp; 68 &minus; 35</small></button>
+        <button data-l="s2"><b>2 &middot; Tens + borrowing</b><small>Borrow a ten &nbsp;&middot;&nbsp; 52 &minus; 27</small></button>
+        <button data-l="s3"><b>3 &middot; Hundreds</b><small>No borrowing &nbsp;&middot;&nbsp; 758 &minus; 324</small></button>
+        <button data-l="s4"><b>4 &middot; Hundreds + borrowing</b><small>Borrow over &nbsp;&middot;&nbsp; 543 &minus; 278</small></button>
+        <button data-l="s5"><b>5 &middot; Thousands</b><small>No borrowing &nbsp;&middot;&nbsp; 7856 &minus; 3421</small></button>
+      </div>
+      <div class="lv" id="lvAdd">
         <button data-l="t1"><b>1 &middot; Tens</b><small>No carrying &nbsp;&middot;&nbsp; 21 + 42</small></button>
         <button data-l="t2"><b>2 &middot; Tens + carrying</b><small>Carry over &nbsp;&middot;&nbsp; 22 + 9</small></button>
         <button data-l="b1"><b>3 &middot; Hundreds</b><small>No carrying &nbsp;&middot;&nbsp; 351 + 245</small></button>
@@ -837,10 +864,12 @@ function genPent(max,cap){
 }
 // exp = [place sums from the top place down to ones, then the answer]
 const placeSums=(a,b,n)=>{const r=[];for(let p=n-1;p>=0;p--){const w=Math.pow(10,p);r.push(((((a/w)|0)%10)+(((b/w)|0)%10))*w);}r.push(a+b);return r;};
-const BP_DIGITS={t1:2,t2:2,b1:3,b2:3,b3:4};
+const BP_DIGITS={t1:2,t2:2,b1:3,b2:3,b3:4,s1:2,s2:2,s3:3,s4:3,s5:4};
+const BP_BORROW={s2:true,s4:true};
 const BP_CARRY={t1:false,t2:true,b1:false,b2:true,b3:false};
 // t1: 2-digit no carry  t2: 2-digit with carry  b1: 3-digit no carry  b2: 3-digit with carry  b3: 4-digit no carry
 function genBreak(level){
+  if(String(level).charAt(0)==='s')return genBreakSub(level);
   const n=BP_DIGITS[level],lim=Math.pow(10,n),lo=lim/10;
   for(let t=0;t<5000;t++){
     let a,b;
@@ -865,6 +894,34 @@ function genBreak(level){
     return {a,b,exp:placeSums(a,b,n),sum:a+b,addends:[a,b]};
   }
   return {a:351,b:245,exp:placeSums(351,245,3),sum:596,addends:[351,245]};
+}
+// subtraction: s1 2-digit no borrow  s2 2-digit with borrow  s3 3-digit no borrow  s4 3-digit with borrow  s5 4-digit no borrow
+// exp = [what is left in each place from the top down, then the answer]. With borrowing, a top digit gives 1 to the next place (52 = 40 + 12).
+function genBreakSub(level){
+  const n=BP_DIGITS[level],lim=Math.pow(10,n),lo=lim/10,W=q=>Math.pow(10,q);
+  const dig=(v,q)=>((v/W(q))|0)%10;
+  for(let t=0;t<8000;t++){
+    let a,b;
+    if(BP_BORROW[level]){a=rnd(lo+(n===2?10:100),lim-1);b=rnd(lo,a-1);}
+    else{
+      const ad=[],bd=[];
+      for(let k=0;k<n;k++){const top=k===0,x=rnd(top?2:1,9),y=rnd(top?1:0,x-1);ad.push(x);bd.push(y);}
+      a=ad.reduce((m,d)=>m*10+d,0);b=bd.reduce((m,d)=>m*10+d,0);
+    }
+    if(a<=b||b<lo)continue;
+    const wd=[],bd=[];for(let q=0;q<n;q++){wd.push(dig(a,q));bd.push(dig(b,q));}
+    let borrowed=false,bad=false;
+    for(let q=0;q<n-1;q++)if(wd[q]<bd[q]){if(wd[q+1]<=0){bad=true;break;}wd[q+1]--;wd[q]+=10;borrowed=true;}
+    if(bad||wd[n-1]<bd[n-1])continue;
+    if(borrowed!==!!BP_BORROW[level])continue;
+    const exp=[];for(let q=n-1;q>=0;q--)exp.push((wd[q]-bd[q])*W(q));
+    if(borrowed&&exp.some(v=>v===0))continue;
+    exp.push(a-b);
+    let rg=null;
+    if(borrowed){const parts=[];for(let q=n-1;q>=0;q--)parts.push(wd[q]*W(q));rg=a+' = '+parts.join(' + ');}
+    return {a,b,op:'-',exp,sum:a-b,addends:[a,b],text:a+' \u2212 '+b+' = '+(a-b),rg};
+  }
+  return {a:586,b:243,op:'-',exp:[300,40,3,343],sum:343,addends:[586,243],text:'586 \u2212 243 = 343',rg:null};
 }
 // the bunny eats k of N carrots (N holes filled out of H)
 function genCarrot(level){
@@ -1059,9 +1116,9 @@ const LV={};
 const isRev=m=>m==='numbers'||m==='days'||m==='months'; // Chinese is the question, English is the answer
 const zhList=m=>m==='phrases'?phrasesFor():m==='days'?DAYS:m==='months'?MONTHS:m==='numbers'?NUMBERS:m==='elements'?ELEMENTS:COLORS;
 const MODE_NAME={squares:'Squares',pent:'Pentagons',bp:'Break Apart',carrot:'Carrots',colors:'Chinese Colors',numbers:'Chinese Numbers',days:'Chinese Days',months:'Chinese Months',elements:'Elements',phrases:'Chinese Phrases'};
-const LEVEL_NAME={easy:'Easy',medium:'Medium',hard:'Hard',t1:'Tens',t2:'Tens + carry',b1:'Hundreds',b2:'Hundreds + carry',b3:'Thousands'};
-const LEVEL_SHORT={easy:'Easy',medium:'Med',hard:'Hard',t1:'10s',t2:'10s+C',b1:'100s',b2:'100s+C',b3:'1000s'};
-const PAIRS=[['squares','easy'],['squares','medium'],['pent','easy'],['pent','medium'],['pent','hard'],['carrot','easy'],['carrot','medium'],['colors','easy'],['colors','medium'],['numbers','easy'],['numbers','medium'],['numbers','hard'],['days','easy'],['months','easy'],['elements','easy'],['elements','medium'],['phrases','easy'],['phrases','medium'],['phrases','hard'],['bp','t1'],['bp','t2'],['bp','b1'],['bp','b2'],['bp','b3']];
+const LEVEL_NAME={easy:'Easy',medium:'Medium',hard:'Hard',t1:'Tens',t2:'Tens + carry',b1:'Hundreds',b2:'Hundreds + carry',b3:'Thousands',s1:'Subtract tens',s2:'Subtract tens + borrow',s3:'Subtract hundreds',s4:'Subtract hundreds + borrow',s5:'Subtract thousands'};
+const LEVEL_SHORT={easy:'Easy',medium:'Med',hard:'Hard',t1:'10s',t2:'10s+C',b1:'100s',b2:'100s+C',b3:'1000s',s1:'10s\u2212',s2:'10s\u2212B',s3:'100s\u2212',s4:'100s\u2212B',s5:'1000s\u2212'};
+const PAIRS=[['squares','easy'],['squares','medium'],['pent','easy'],['pent','medium'],['pent','hard'],['carrot','easy'],['carrot','medium'],['colors','easy'],['colors','medium'],['numbers','easy'],['numbers','medium'],['numbers','hard'],['days','easy'],['months','easy'],['elements','easy'],['elements','medium'],['phrases','easy'],['phrases','medium'],['phrases','hard'],['bp','t1'],['bp','t2'],['bp','b1'],['bp','b2'],['bp','b3'],['bp','s1'],['bp','s2'],['bp','s3'],['bp','s4'],['bp','s5']];
 
 /* ---------- sound ---------- */
 let ac=null;
@@ -1444,11 +1501,11 @@ const FLABS={3:['Tens','Ones','Answer'],4:['Hundreds','Tens','Ones','Answer'],5:
 function newBreak(){
   const P=genBreak(G.lvl),n=P.exp.length,FL=FLABS[n];
   G.puzzle=P;G.sf=Array(n).fill(false);G.act=0;G.entry='';
-  $('#hint').textContent='Add each place, then the answer';
+  $('#hint').textContent=P.op==='-'?(P.rg?'Subtract each place. Borrow a ten if you need to.':'Subtract each place, then the answer'):'Add each place, then the answer';
   const row=i=>`<div class="frow${i===n-1?' final':''}"><span class="flab">${FL[i]}</span><button class="fbox" data-f="${i}"></button></div>`;
   const keys=['1','2','3','4','5','6','7','8','9','back','0','go'];
   const rows=Array.from({length:n-1},(_,i)=>row(i)).join('');
-  $('#board').innerHTML=`<div class="bpcard n${n}"><div class="bpnum">${P.a}</div><div class="bpnum"><i>+</i>${P.b}</div><div class="bpline"></div>${rows}<div class="bpline"></div>${row(n-1)}</div>`+
+  $('#board').innerHTML=`<div class="bpcard n${n}"><div class="bpnum">${P.a}</div><div class="bpnum"><i>${P.op==='-'?'\u2212':'+'}</i>${P.b}</div><div class="bpline"></div>${rows}<div class="bpline"></div>${row(n-1)}<div class="bprg" id="bpRg"></div></div>`+
     `<div class="pad">${keys.map(k=>`<button class="key${k==='back'||k==='go'?' fn':''}" data-k="${k}">${k==='back'?'\u232B':k==='go'?'\u2713':k}</button>`).join('')}</div>`;
   paintFields();fitBoard();
 }
@@ -1482,6 +1539,7 @@ function bpCheck(){
     G.act=k;paintFields();
   }else{
     G.entry='';paintFields();miss(box);
+    if(P.rg){const r=$('#bpRg');if(r){r.textContent='Borrow! '+P.rg;r.classList.add('on');fitBoard();}}
   }
 }
 function bpKey(k){
@@ -3291,8 +3349,11 @@ $('#dmBtns').addEventListener('click',e=>{
 $('#dmCancel').addEventListener('click',()=>$('#dmsub').classList.remove('show'));
 function paintEL(){document.querySelectorAll('#elvSeg button').forEach(b=>b.classList.toggle('on',b.dataset.e===LV.elements));}
 document.querySelectorAll('#elvSeg button').forEach(b=>b.addEventListener('click',()=>{LV.elements=b.dataset.e;store.set('sf-lv-elements',LV.elements);paintEL();}));
+let bpOp='add';
 function showLevels(){
-  document.querySelectorAll('.lv button').forEach(b=>b.classList.toggle('on',b.dataset.l===opt.bpl));
+  document.querySelectorAll('#levels .lv button').forEach(b=>b.classList.toggle('on',b.dataset.l===opt.bpl));
+  $('#lvAdd').style.display=bpOp==='sub'?'none':'';$('#lvSub').style.display=bpOp==='sub'?'':'none';
+  $('#lvTitle').textContent=bpOp==='sub'?'Subtraction':'Addition';
   $('#levels').classList.add('show');
 }
 const CATS={math:['Math','Tap the number that is the sum, break numbers apart, feed the bunny, money, fractions, clock and measuring.'],chinese:['Chinese Learning','Colors, numbers, days of the week and everyday phrases.'],science:['Science','Atoms, the elements, electronics and building circuits.'],english:['English','Nouns, verbs, adjectives, punctuation, sight words and rhymes.']};
@@ -3314,7 +3375,7 @@ paintHome();
 document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{
   if(b.classList.contains('cat')){homeCat=b.dataset.cat;paintHome();return;}
   if(String(b.dataset.mode).indexOf('L:')===0){if(window.openLearn)window.openLearn(b.dataset.mode.slice(2));}
-  else if(b.dataset.mode==='bp')showLevels();
+  else if(b.dataset.mode==='bp'){$('#bpop').classList.add('show');}
   else if(b.dataset.mode==='atoms')startLesson('atoms');
   else if(b.dataset.mode==='elec')startLesson('elec');
   else if(b.dataset.mode==='matter')startLesson('matter');
@@ -3326,7 +3387,9 @@ document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{
   else if(b.dataset.mode==='phrases'){paintPL();paintPM();$('#whosub').classList.add('show');}
   else startGame(b.dataset.mode);
 }));
-document.querySelectorAll('.lv button').forEach(b=>b.addEventListener('click',()=>{
+document.querySelectorAll('#bpop .lv button').forEach(b=>b.addEventListener('click',()=>{bpOp=b.dataset.op;$('#bpop').classList.remove('show');showLevels();}));
+$('#opCancel').addEventListener('click',()=>$('#bpop').classList.remove('show'));
+document.querySelectorAll('#levels .lv button').forEach(b=>b.addEventListener('click',()=>{
   opt.bpl=b.dataset.l;store.set('sf-bpl',opt.bpl);
   $('#levels').classList.remove('show');startGame('bp');
 }));
