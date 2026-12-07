@@ -254,9 +254,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 #lnVoice:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.22)}
 .zsel{background:var(--orange);color:#fff;font-family:inherit;font-weight:800;font-size:15px;letter-spacing:0;max-width:190px;min-width:120px;height:auto;text-overflow:ellipsis;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.22);-webkit-tap-highlight-color:transparent}
 .zsel option{color:#14315e;background:#fff}
-#lnMic:disabled{opacity:.5;box-shadow:none}
-#lnScore{font-size:clamp(30px,7vmin,64px);font-weight:900;min-height:1.1em;color:#f59e0b}
-#lnScore.good{color:#16a34a}
 /* ---------- Electronics ---------- */
 .flow{fill:none;stroke-linecap:round;stroke-dasharray:.1 30;animation:flowa 1s linear infinite}
 .flow.d{stroke:#b8860b;stroke-width:16}.flow.y{stroke:#ffd23f;stroke-width:10}
@@ -559,8 +556,6 @@ td{padding:7px 4px;border-top:1px solid #dcecf7}
       <div id="lnEn"></div>
       <div id="lnStrip"></div>
       <button class="cta" id="lnSay">&#128266; Hear it</button>
-      <button class="cta alt" id="lnMic" style="display:none">&#127908; Say it</button><div id="vdbg" hidden style="font:11px/1.3 monospace;opacity:.7;margin-top:6px;word-break:break-all"></div>
-      <div id="lnScore"></div>
       <p id="lnTip"></p>
     </div>
     <div id="lnAct">
@@ -1104,10 +1099,9 @@ function dbg(m){try{const d=document.getElementById('vdbg');if(d&&/debug/.test(l
 function zhWatch(u,vo,text,onNew){
   if(!vo)return;
   let st=false;const prevStart=u.onstart;u.onstart=()=>{st=true;ZH_OK[vo.name]=true;if(prevStart)prevStart();};
-  const afterMic=Date.now()-(window.__micEnd||0)<20000;
   setTimeout(()=>{
     if(st)return;
-    if(afterMic||ZH_OK[vo.name]){ /* this voice works, it is just slow right now: say it again with the SAME voice, never swap it or mark it bad */
+    if(ZH_OK[vo.name]){ /* this voice works, it is just slow right now: say it again with the SAME voice, never swap it or mark it bad */
       try{const ss=window.speechSynthesis;u.onend=null;u.onerror=null;ss.cancel();const u3=new SpeechSynthesisUtterance(text);u3.voice=vo;u3.lang=String(vo.lang||'zh-CN').replace('_','-');u3.rate=.8;u3.volume=1;u3.onstart=()=>{ZH_OK[vo.name]=true;};if(onNew)onNew(u3);setTimeout(()=>{try{ss.speak(u3);}catch(e){}},250);dbg('zh retry same voice');}catch(e){}
       return;
     }
@@ -1119,7 +1113,7 @@ function zhWatch(u,vo,text,onNew){
       if(onNew)onNew(u2);
       setTimeout(()=>{try{ss.speak(u2);}catch(e){}},250);dbg('zh swapped voice');
     }catch(e){}
-  },afterMic?6000:(ZH_OK[vo.name]?4000:2600));
+  },ZH_OK[vo.name]?4000:2600);
 }
 function bestVoice(vs,lang){
   if(lang==='zh'){const zv=zhOptions(vs),bad=zhBadList(),ok=v=>bad.indexOf(v.name)<0;const sv=store.get('sf-vzh2','');const mine=sv&&zv.find(v=>v.name===sv&&ok(v));return mine||zv.find(v=>/google/i.test(v.name)&&ok(v))||zv.find(v=>/ting/i.test(v.name)&&ok(v))||zv.find(ok)||zv[0]||null;} // always one voice ready: your saved pick, else a Google voice, else Ting-Ting, skipping any voice that stayed silent
@@ -3011,7 +3005,7 @@ function startLearn(skipHello,kind){
 }
 // Hear-it is locked while anything is being spoken. Next only appears after the child taps Hear-it once the first playback is over.
 function learnBusy(b){
-  LN.busy=b;$('#lnSay').disabled=b||MIC.busy;if(LN.mic)$('#lnMic').disabled=b||MIC.busy;
+  LN.busy=b;$('#lnSay').disabled=b;
   const atEnd=LN.i>=LN.list.length;
   $('#lnSay').innerHTML=b?'&#128266; Listening...':atEnd?'&#128266; Hear them all':'&#128266; Hear it';
 }
@@ -3019,23 +3013,21 @@ function learnSay(){
   const atEnd=LN.i>=LN.list.length;
   const c=LN.list[LN.i];
   let seq;
-  const zhOnly=MIC.on&&(LN.kind==='phrases'||LN.kind==='months'); // speaking-check lessons: Chinese only, the English stays on screen
-  if(atEnd)seq=LN.list.reduce((a,x)=>a.concat(zhOnly?[[x.zh,'zh-CN']]:[[x.zh,'zh-CN'],[sp(x.en),'en-US']]),[]); // the whole week / year, in order
-  else seq=zhOnly?[[c.zh,'zh-CN']]:[[c.zh,'zh-CN'],[sp(c.en),'en-US'],[c.zh,'zh-CN']];
+  if(atEnd)seq=LN.list.reduce((a,x)=>a.concat([[x.zh,'zh-CN'],[sp(x.en),'en-US']]),[]); // the whole week / year, in order
+  else seq=[[c.zh,'zh-CN'],[sp(c.en),'en-US'],[c.zh,'zh-CN']];
   if(LN.hello){seq.unshift(['你好，'+WHO+'！','zh-CN']);LN.hello=false;}
   const tag=++LN.tag;
   const fin=()=>{
     if(!LN||LN.tag!==tag)return;
     clearTimeout(LN.wd);learnBusy(false);
     if(atEnd){$('#lnTip').textContent='Now try the quiz!';return;}
-    if(LN.mic){$('#lnMic').disabled=false;if(!LN.heard&&!LN.tries)$('#lnTip').textContent='Now tap the 🎤 and say it out loud!';}
-    else if(LN.tapped){LN.heard=true;$('#lnNext').style.visibility='visible';$('#lnNext').disabled=false;$('#lnTip').textContent='Great! Tap Next.';}
+    if(LN.tapped){LN.heard=true;$('#lnNext').style.visibility='visible';$('#lnNext').disabled=false;$('#lnTip').textContent='Great! Tap Next.';}
     else $('#lnTip').textContent='Now tap \uD83D\uDD0A and say it out loud!';
   };
   learnBusy(true);$('#lnTip').textContent='Listen...';
   clearTimeout(LN.wd);LN.wd=setTimeout(fin,atEnd?90000:30000); // safety: never leave the button locked
   const go=()=>{if(LN&&LN.tag===tag)speakSeq(seq,fin);};
-  if(Date.now()-(window.__micEnd||0)<20000)setTimeout(go,600);else go();
+  go();
 }
 function learnShow(){
   const n=LN.list.length,done=LN.i>=n,c=LN.list[LN.i];
@@ -3049,8 +3041,7 @@ function learnShow(){
     $('#lnZh').textContent='\uD83C\uDF89';
     $('#lnPy').textContent='';
     $('#lnEn').textContent=ph?'Great job, '+WHO+'! You learned '+n+' phrases.':'Great job! Now you know all '+n+' '+(LN.kind==='days'?'days':'months')+' in order.';
-    $('#lnSay').style.display=ph?'none':'';$('#lnMic').style.display='none';
-    $('#lnScore').className='good';$('#lnScore').textContent=(LN.scores&&LN.scores.length)?'Speaking score: '+Math.round(LN.scores.reduce((a,b)=>a+b,0)/LN.scores.length)+'%':'';
+    $('#lnSay').style.display=ph?'none':'';
     $('#lnTip').textContent='Now try the quiz!';
     $('#lnNext').textContent='Take the quiz \u25B6';$('#lnNext').disabled=false;$('#lnNext').style.visibility='visible';
     clearTimeout(LN.wd);LN.tag++;learnBusy(false);
@@ -3063,9 +3054,7 @@ function learnShow(){
   $('#lnPy').textContent=opt.pinyin?c.py:'';
   $('#lnEn').textContent=c.en;
   const talk=opt.sound&&opt.voice;
-  LN.mic=MIC.on&&(LN.kind==='phrases'||LN.kind==='months');LN.tries=0;LN.best=0;LN.miss=0;LN.scored=false;if(!LN.scores)LN.scores=[];
-  $('#lnMic').style.display=LN.mic?'':'none';$('#lnMic').disabled=true;$('#lnScore').textContent='';$('#lnScore').className='';
-  LN.heard=!talk&&!LN.mic;LN.tapped=false;
+  LN.heard=!talk;LN.tapped=false;
   $('#lnTip').textContent='';
   $('#lnNext').textContent=LN.i===n-1?'Finish \u25B6':'Next \u25B6';
   $('#lnNext').disabled=!LN.heard;
@@ -3090,7 +3079,7 @@ function fillZhSel(sel){
 function paintLnVoice(){fillZhSel($('#lnVoice'));}
 function zhSelPick(sel){const v=zhVoiceList()[sel.selectedIndex];if(!v)return false;zhVoice=v;store.set('sf-vzh2',v.name);sel.title=v.name;return true;}
 $('#lnVoice').addEventListener('change',e=>{
-  if(!LN||MIC.busy){paintLnVoice();return;}
+  if(!LN){paintLnVoice();return;}
   if(!zhSelPick(e.target))return;
   clearTimeout(LN.wd);LN.tag++;learnBusy(false);
   const c=LN.list[LN.i];
@@ -3104,82 +3093,6 @@ function paintGzVoice(){
 }
 $('#gzVoice').addEventListener('change',e=>{if(zhSelPick(e.target))speakText('你好',0,'zh-CN');});
 (function(){const o=window.speechSynthesis&&window.speechSynthesis.onvoiceschanged;try{window.speechSynthesis.onvoiceschanged=function(){try{if(o)o.apply(this,arguments);}catch(e){}try{paintGzVoice();if(LN)paintLnVoice();}catch(e){}};}catch(e){}})();
-/* ---------- speaking check (phrases and months): say it, get a friendly grade. Under 80 = one more try, then it moves on. ---------- */
-const SRec=window.SpeechRecognition||window.webkitSpeechRecognition;
-const MIC={on:!!SRec,busy:false,rec:null};
-function zhDigits(s){return String(s).replace(/\d+/g,m=>{const n=+m;if(n>99)return m;const d='零一二三四五六七八九';if(n<10)return d[n];if(n===10)return '十';if(n<20)return '十'+d[n-10];return d[Math.floor(n/10)]+'十'+(n%10?d[n%10]:'');});}
-function zhKeep(s){return Array.from(zhDigits(s)).filter(ch=>/[一-鿿]/.test(ch));}
-function zhSim(heard,target){
-  const a=zhKeep(heard),b=zhKeep(target);if(!b.length)return 1;if(!a.length)return 0;
-  const dp=[];for(let i=0;i<=a.length;i++)dp.push(new Array(b.length+1).fill(0));
-  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)dp[i][j]=a[i-1]===b[j-1]?dp[i-1][j-1]+1:Math.max(dp[i-1][j],dp[i][j-1]);
-  return dp[a.length][b.length]/Math.max(a.length,b.length);
-}
-function lnShowNext(){$('#lnNext').disabled=false;$('#lnNext').style.visibility='visible';}
-function lnMicOff(msg){
-  /* never hide the mic for good: show what went wrong, let Next through, and let the child try the mic again */
-  MIC.busy=false;
-  if(LN){LN.failed=true;LN.heard=true;$('#lnMic').style.display='';$('#lnMic').disabled=false;$('#lnMic').innerHTML='&#127908; Say it';$('#lnSay').disabled=false;lnShowNext();$('#lnTip').textContent=msg||'The microphone did not work. Tap Next, or tap the mic to try again.';}
-}
-function micMsg(err){
-  if(err==='not-allowed'||err==='service-not-allowed')return 'The iPad is blocking the microphone here ('+err+'). Check Settings > Safari > Microphone, and Settings > General > Keyboard > Enable Dictation. Tap Next, or tap the mic to try again.';
-  if(err==='audio-capture')return 'The iPad could not find a microphone ('+err+'). Tap Next, or tap the mic to try again.';
-  if(err==='network')return 'The speaking check needs internet ('+err+'). Tap Next, or tap the mic to try again.';
-  return 'The speaking check did not work ('+err+'). Tap Next, or tap the mic to try again.';
-}
-function lnMic(){
-  if(!LN||!LN.mic||MIC.busy||LN.busy)return;
-  const c=LN.list[LN.i];if(!c)return;
-  try{seqTok++;window.speechSynthesis.cancel();}catch(e){}
-  let rec;try{rec=new SRec();}catch(e){lnMicOff('The speaking check cannot start on this iPad ('+((e&&e.name)||'error')+'). Tap Next.');return;}
-  const idx=LN.i;let got=false,err='',stopT=0;
-  rec.lang='zh-CN';rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=5;
-  MIC.busy=true;MIC.rec=rec;
-  $('#lnMic').disabled=true;$('#lnSay').disabled=true;$('#lnMic').innerHTML='&#127908; Starting...';$('#lnTip').textContent='Starting the microphone...';
-  const ev=[];let dead=false;
-  /* only say Listening when the iPad really starts capturing audio */
-  const mark=n=>()=>{ev.push(n);if(n==='audiostart'&&!dead){$('#lnMic').innerHTML='&#127908; Listening...';$('#lnTip').textContent='Say it now!';}};
-  ['start','audiostart','soundstart','speechstart'].forEach(n=>{rec['on'+n]=mark(n);});
-  const diag=why=>{dead=true;try{rec.abort();}catch(e){}fin();
-    const done=m=>{if(LN&&LN.i===idx)lnMicOff(m);};
-    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
-      navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{s.getTracks().forEach(t=>t.stop());done('The mic is allowed, but speech recognition is not hearing anything ('+why+'; '+(ev.join(',')||'no events')+'). Tap Next, or tap the mic to try again.');})
-      .catch(e=>done('The mic is blocked on this page ('+((e&&e.name)||'error')+'). Tap Next, or tap the mic to try again.'));
-    }else done('This page cannot use the microphone ('+why+'). Tap Next.');
-  };
-  const wd=setTimeout(()=>{if(ev.indexOf('audiostart')<0&&!got&&!dead)diag('mic never started');},3500);
-  const fin=()=>{clearTimeout(stopT);window.__micEnd=Date.now();MIC.busy=false;MIC.rec=null;$('#lnMic').innerHTML='&#127908; Say it';if(LN&&!LN.busy){$('#lnSay').disabled=false;$('#lnMic').disabled=false;}};
-  let last=null;
-  rec.onresult=e=>{const r0=e.results[e.results.length-1];last=r0;if(r0.isFinal)handle(r0);};
-  const handle=r=>{
-    got=true;
-    if(!LN||LN.i!==idx)return;
-    let best=0;
-    for(let k=0;k<r.length;k++)best=Math.max(best,zhSim(r[k].transcript,c.zh));
-    const pct=Math.round(best*100);
-    LN.tries++;LN.best=Math.max(LN.best||0,pct);
-    $('#lnScore').textContent=pct+'%';$('#lnScore').className=pct>=80?'good':'';
-    if(pct>=80||LN.tries>=2){
-      if(LN.heard&&LN.scored)LN.scores[LN.scores.length-1]=LN.best;else LN.scores.push(LN.best);
-      LN.scored=true;LN.heard=true;LN.failed=false;lnShowNext();
-      $('#lnTip').textContent=pct>=80?'Great job! Tap Next, or tap the mic to try again.':'Nice try! Tap Next, or tap the mic to try again.';
-    }else $('#lnTip').textContent='Good try! Tap the mic and say it one more time.';
-  };
-  rec.onerror=e=>{err=(e&&e.error)||'error';};
-  rec.onend=()=>{
-    clearTimeout(wd);fin();
-    if(!got&&!dead&&last&&last[0]&&last[0].transcript){handle(last);return;}
-    if(got||dead)return;
-    if(ev.indexOf('audiostart')<0&&(!err||err==='aborted')){diag('ended without starting');return;}
-    if(!err||err==='no-speech'||err==='aborted'){
-      if(LN&&LN.i===idx){LN.miss++;if(LN.miss>=3)lnMicOff('Tap Next to keep going. ('+ev.join(',')+')');else $('#lnTip').textContent="I did not hear you. Tap the mic and try again. ("+ev.join(',')+")";}
-      return;
-    }
-    lnMicOff(micMsg(err));
-  };
-  try{rec.start();stopT=setTimeout(()=>{try{rec.stop();}catch(e){}},9000);}catch(e){fin();lnMicOff('The speaking check could not start ('+((e&&e.name)||'error')+'). Tap Next, or tap the mic to try again.');}
-}
-$('#lnMic').addEventListener('click',lnMic);
 $('#lnPrev').addEventListener('click',()=>{if(LN&&LN.i>0){LN.i--;learnShow();}});
 $('#lnNext').addEventListener('click',()=>{
   if(!LN)return;
