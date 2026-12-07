@@ -1103,12 +1103,24 @@ function voiceScore(v,lang){
   return sc;
 }
 // Chinese voices you can pick: the Google ones and Ting-Ting (if none of those are installed, every Chinese voice)
-const EN_JUNK=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy)\b/i;
+const EN_JUNK=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|karen|ralph|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy)\b/i;
 function enOptions(vs){
   const L=vs.filter(v=>/^en[-_](US|GB|AU|CA|IE|IN|ZA)$/i.test(v.lang)&&!EN_JUNK.test(v.name||''));
   const rank=v=>(/google/i.test(v.name)?0:/premium|enhanced/i.test(v.name)?1:/siri/i.test(v.name)?2:3)*10+(/^en[-_]US$/i.test(v.lang)?0:5);
   const seen={};
   return L.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]).filter(v=>{const k=String(v.name).toLowerCase().replace(/\s*\((enhanced|premium|compact)\)\s*/,'').trim();if(seen[k])return false;seen[k]=1;return true;}); // same voice listed twice (compact + enhanced) shows once
+}
+
+// Put an English voice on an utterance. iPad only honours a non-US voice (Daniel, Moira, Rishi, Tessa...) when the utterance language is that voice's own language, so we use the voice's language, and if it is the only voice for that language we let the language pick it.
+function enApply(u,vo,lang){
+  u.lang=lang;
+  if(!vo)return;
+  const vl=String(vo.lang||'en-US').replace('_','-');
+  if(/^en-US$/i.test(vl)){u.voice=vo;return;}
+  u.lang=vl;
+  let only=false;
+  try{only=enOptions(window.speechSynthesis.getVoices()).filter(v=>String(v.lang||'').replace('_','-').toLowerCase()===vl.toLowerCase()).length===1;}catch(e){}
+  if(!only)u.voice=vo;
 }
 function zhOptions(vs){const z=vs.filter(v=>/^zh/i.test(v.lang));const g=z.filter(v=>/google|ting/i.test(v.name));return g.length?g:z;}
 // Some Chinese voices (Ting-Ting on newer iPads) never make a sound. When nothing starts we try the next voice and remember the silent one.
@@ -1146,7 +1158,7 @@ function zhWatch(u,vo,text,onNew){
 function bestVoice(vs,lang){
   if(lang==='zh'){const zv=zhOptions(vs),bad=zhBadList(),ok=v=>bad.indexOf(v.name)<0;const sv=store.get('sf-vzh2','');const mine=sv&&zv.find(v=>v.name===sv&&ok(v));return mine||zv.find(v=>/google/i.test(v.name)&&ok(v))||zv.find(v=>/ting/i.test(v.name)&&ok(v))||zv.find(ok)||zv[0]||null;} // always one voice ready: your saved pick, else a Google voice, else Ting-Ting, skipping any voice that stayed silent
   const L=vs.filter(v=>new RegExp('^'+lang,'i').test(v.lang));
-  if(lang==='en'){const sv=store.get('sf-ven','');const mine=sv&&L.find(v=>v.name===sv);if(mine)return mine;}
+  if(lang==='en'){const sv=store.get('sf-ven','');const mine=sv&&L.find(v=>v.name===sv&&!EN_JUNK.test(v.name));if(mine)return mine;}
   let best=null,bs=-1;
   for(const v of L){const sc=voiceScore(v,lang);if(sc>bs){bs=sc;best=v;}}
   return best;
@@ -1181,7 +1193,7 @@ function speakSeq(items,done){
       const play=()=>{
         if(tok!==seqTok)return;
         const u=new SpeechSynthesisUtterance(it[0]);
-        if(isEn){u.lang=it[1];if(vo)u.voice=vo;}else zhApply(u,vo,it[1]);u.rate=isEn?.9:.8;u.volume=1;
+        if(isEn){enApply(u,vo,it[1]);}else zhApply(u,vo,it[1]);u.rate=isEn?.9:.8;u.volume=1;
         let fired=false,wd=0,t0=0;
         const adv=ev=>{
           if(fired)return;fired=true;clearTimeout(wd);
@@ -1213,7 +1225,7 @@ function speakText(text,delay,lang){
     if(ss.speaking||ss.pending)ss.cancel();
     const u=new SpeechSynthesisUtterance(text);
     const isEn=lang==='en-US',vo=isEn?enVoice:zhVoice;
-    if(isEn){u.lang=lang;if(vo)u.voice=vo;}else zhApply(u,vo,lang);u.rate=isEn?.9:.8;u.volume=1;
+    if(isEn){enApply(u,vo,lang);}else zhApply(u,vo,lang);u.rate=isEn?.9:.8;u.volume=1;
     u.onerror=e=>{if(e&&e.error==='not-allowed')delayOK=false;};
     if(!isEn)zhWatch(u,vo,text,null);
     ss.speak(u);
@@ -2565,7 +2577,7 @@ function cbSayDone(t,done){
     seqTok++;clearTimeout(speakTimer);
     if(ss.speaking||ss.pending)ss.cancel();
     const u=new SpeechSynthesisUtterance(sp(t));
-    u.lang='en-US';if(enVoice)u.voice=enVoice;u.rate=.9;u.volume=1;
+    enApply(u,enVoice,'en-US');u.rate=.9;u.volume=1;
     u.onend=end;u.onerror=end;
     wd=setTimeout(end,Math.max(7000,sp(t).length*85+3000));
     ss.speak(u);
@@ -3377,7 +3389,7 @@ function enPickNew(){
     $('#enPick').textContent='\u{1F1FA}\u{1F1F8} '+v.name+' ['+String(v.lang||'').replace('_','-')+'] ('+(nx+1)+'/'+vs.length+') - tap for next';
     seqTok++;clearTimeout(speakTimer);
     try{ss.cancel();}catch(e){}
-    setTimeout(()=>{try{ss.resume();}catch(e){}const u=new SpeechSynthesisUtterance('Hello! Let us learn about atoms and numbers.');u.voice=v;u.lang=String(v.lang||'en-US').replace('_','-');u.rate=.9;u.volume=1;try{ss.speak(u);}catch(e){}},150);
+    setTimeout(()=>{try{ss.resume();}catch(e){}const u=new SpeechSynthesisUtterance('Hello! Let us learn about atoms and numbers.');enApply(u,v,'en-US');u.rate=.9;u.volume=1;try{ss.speak(u);}catch(e){}},150);
   }catch(e){}
 }
 $('#enPick').addEventListener('click',enPickNew);
