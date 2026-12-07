@@ -1561,8 +1561,9 @@ document.addEventListener('keydown',e=>{
 /* ---------- carrots mode ---------- */
 function newCarrot(){
   const P=genCarrot(G.lvl);G.puzzle=P;G.cstep=0;G.locked=true;
-  const spots=shuffle([...Array(P.H).keys()]).slice(0,P.N);
-  const eat=shuffle(spots).slice(0,P.k);
+  // ten-frame style: carrots fill the grid from the left, row by row, and the bunny eats from the end of the group
+  const spots=[...Array(P.N).keys()];
+  const eat=spots.slice(P.N-P.k).reverse();
   const holes=Array.from({length:P.H},(_,i)=>`<div class="hole${spots.includes(i)?' had':''}">${spots.includes(i)?`<span data-c="${i}">\uD83E\uDD55</span>`:''}</div>`).join('');
   $('#board').innerHTML=`<div class="bunny" id="bunny">\uD83D\uDC30</div><div class="holes">${holes}</div><div class="nbtns" id="nbtns"></div>`;
   $('#hint').textContent='Count the carrots!';
