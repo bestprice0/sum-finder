@@ -229,7 +229,7 @@ function clockSVG(h,m,o){
   for(let i=1;i<=12;i++){const p=pt(i*30,80);s+=`<text x="${p[0].toFixed(1)}" y="${(p[1]+9).toFixed(1)}" font-size="26" font-weight="900" fill="${INK}" text-anchor="middle">${i}</text>`;
     if(o.ring){const q=pt(i*30,127);s+=`<text x="${q[0].toFixed(1)}" y="${(q[1]+5).toFixed(1)}" font-size="15" font-weight="900" fill="#e11d48" text-anchor="middle">${(i*5)%60}</text>`;}}
   if(!o.nohands){
-    const ha=(h%12)*30+m*.5,ma=m*6,hp=pt(ha,52),mp=pt(ma,86);
+    const ha=(h%12)*30+(o.indep?0:m*.5),ma=m*6,hp=pt(ha,52),mp=pt(ma,86);
     if(!o.onlymin)s+=`<line x1="${cx}" y1="${cy}" x2="${hp[0].toFixed(1)}" y2="${hp[1].toFixed(1)}" stroke="${INK}" stroke-width="11" stroke-linecap="round"/>`;
     s+=`<line x1="${cx}" y1="${cy}" x2="${mp[0].toFixed(1)}" y2="${mp[1].toFixed(1)}" stroke="#e11d48" stroke-width="6" stroke-linecap="round"/>`;
     if(o.knobs){ // round handles on the tips so the hands can be dragged
@@ -255,7 +255,7 @@ function setClockStep(h,m,text){
     pic:clockSVG(12,0,{ring:true}),
     draw(ctx){
       let ch=12,cm=0;
-      const upd=()=>{ctx.pic.innerHTML=clockSVG(ch,cm,{ring:true,knobs:true});};
+      const upd=()=>{ctx.pic.innerHTML=clockSVG(ch,cm,{ring:true,indep:true});};
       /* drag the hands: grab the round knob (or the hand) and turn it; hours snap to the hour, minutes snap to every 5 */
       const pic=ctx.pic;pic.style.touchAction='none';pic.style.cursor='grab';
       const dif=(a,b)=>Math.abs(((a-b+540)%360)-180);
@@ -264,13 +264,13 @@ function setClockStep(h,m,text){
         return {d:Math.hypot(dx,dy)/s,a:(Math.atan2(dx,-dy)*180/Math.PI+360)%360};};
       let grab=null;
       pic.onpointerdown=e=>{const w=where(e);if(!w||w.d>135||w.d<8)return;
-        const ha=(ch%12)*30+cm*.5,ma=cm*6;
+        const ha=(ch%12)*30,ma=cm*6;
         grab=w.d>62?'m':(dif(w.a,ma)<14&&w.d>38?'m':(dif(w.a,ha)<=dif(w.a,ma)||w.d<=62?'h':'m'));
         try{pic.setPointerCapture(e.pointerId);}catch(x){}
         e.preventDefault();pic.onpointermove(e);};
       pic.onpointermove=e=>{if(!grab)return;const w=where(e);if(!w)return;
         if(grab==='m'){const v=(Math.round(w.a/30)*5)%60;if(v!==cm){cm=v;upd();}}
-        else{let v=Math.round(((w.a-cm*.5+360)%360)/30)%12;v=v===0?12:v;if(v!==ch){ch=v;upd();}}
+        else{let v=Math.round(w.a/30)%12;v=v===0?12:v;if(v!==ch){ch=v;upd();}}
         e.preventDefault();};
       pic.onpointerup=pic.onpointercancel=()=>{grab=null;};
       const row=document.createElement('div');row.className='lr-row';
@@ -284,7 +284,7 @@ function setClockStep(h,m,text){
         else ctx.wrong('Check the minutes. The long hand should be on '+(m/5)+', that is '+m+' minutes.');
       };row.appendChild(ok);
       ctx.op.appendChild(row);
-      const tip=document.createElement('div');tip.style.cssText='margin-top:6px;font-weight:800;opacity:.7;font-size:clamp(14px,2.4vmin,20px);text-align:center';tip.textContent='You can also drag the round handles on the hands!';ctx.op.appendChild(tip);
+      const tip=document.createElement('div');tip.style.cssText='margin-top:6px;font-weight:800;opacity:.7;font-size:clamp(14px,2.4vmin,20px);text-align:center';tip.textContent='You can also drag the hands with your finger!';ctx.op.appendChild(tip);
       upd();
     }};
 }
