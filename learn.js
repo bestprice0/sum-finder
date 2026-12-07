@@ -134,6 +134,7 @@ function paint(o){
   $('#lrPrompt').innerHTML=o.text||'';
   $('#lrPrompt').style.display=o.text?'':'none';
   const pic=$('#lrPic');
+  pic.onpointerdown=pic.onpointermove=pic.onpointerup=pic.onpointercancel=null;pic.style.touchAction='';pic.style.cursor='';
   root.classList.toggle('nopic',!o.pic);
   if(o.pic){pic.style.display='';pic.innerHTML=typeof o.pic==='function'?o.pic():o.pic;}else{pic.style.display='none';pic.innerHTML='';}
   const op=$('#lrOpts');op.innerHTML='';
