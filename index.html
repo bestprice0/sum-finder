@@ -205,6 +205,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ptz:active{transform:translateY(3px);box-shadow:none}
 #ptPct{flex:none;min-width:2.6em;text-align:center;font-weight:900;color:var(--ink)}
 #ptTip{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--ink);opacity:.7;text-align:left}
+#ptInfo{background:#eaf3ff;border-radius:12px;margin:0 0 6px;padding:8px 10px;color:var(--ink);flex:none}
+#ptInfoTop{display:flex;align-items:center;gap:8px}
+#ptInfoTop b{flex:1;text-align:left;font-size:clamp(15px,2.4vmin,20px)}
+.ptb{border:0;border-radius:12px;height:38px;padding:0 12px;font-size:15px;font-weight:900;color:#fff;background:#2f9be0;box-shadow:0 3px 0 #1f6fa6;flex:none}
+.ptb.or{background:var(--orange);box-shadow:0 3px 0 #c26a00}
+.ptb:active{transform:translateY(2px);box-shadow:none}
+#ptInfoBody{margin-top:6px;max-height:24vh;max-height:24dvh;overflow:auto;-webkit-overflow-scrolling:touch;text-align:left;font-size:clamp(14px,2.2vmin,18px);line-height:1.35;font-weight:600}
+#ptInfoBody p{margin:0 0 7px}
+#ptInfoBody p.on{background:#fff3c4;border-radius:8px}
+#ptInfo.shut #ptInfoBody{display:none}
+#ptKey{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px;flex:none}
+#ptKey button{border:2px solid transparent;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:800;color:#fff;font-family:inherit;display:flex;align-items:center;gap:5px}
+#ptKey button.sel{border-color:#ffd60a;box-shadow:0 0 0 2px #ffd60a}
+#ptGrid.dim .pt{opacity:.22}
+#ptGrid.dim .pt.hi{opacity:1;outline:.05em solid #ffd60a}
 #ptScroll{flex:1;min-height:0;overflow:auto;border-radius:12px;background:#f4f8fc;touch-action:none;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #ptGrid{display:grid;grid-template-columns:repeat(18,1fr);gap:.06em;font-size:18px;width:100%}
 #ptGrid .pt{border:0;border-radius:.18em;color:#fff;padding:.05em 0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;aspect-ratio:1;font-size:1em;font-family:inherit;min-width:0}
@@ -637,7 +652,12 @@ td{padding:7px 4px;border-top:1px solid #dcecf7}
         <button class="ptz" id="ptPlus" aria-label="Zoom in">+</button>
         <button class="ptz wide" id="ptFit">Fit</button>
       </div>
-      <p id="ptTip">Pinch or tap + to zoom. Drag to move around. Tap an element to open it.</p>
+      <div id="ptInfo">
+        <div id="ptInfoTop"><b>How to read this table</b><button class="ptb or" id="ptHear">&#128266; Hear it</button><button class="ptb" id="ptTog">Hide</button></div>
+        <div id="ptInfoBody"></div>
+      </div>
+      <div id="ptKey"></div>
+      <p id="ptTip">Pinch or tap + to zoom. Drag to move around. Tap an element to open it. Tap a color above to see its family.</p>
       <div id="ptScroll"><div id="ptGrid"></div></div>
       <div class="row" style="margin-top:8px"><button class="cta alt" id="ptClose" style="font-size:16px;padding:10px 18px">Close</button></div>
     </div>
@@ -2935,6 +2955,62 @@ $('#cAuto').addEventListener('click',()=>{autoRead=!autoRead;store.set('sf-autor
 function paintAuto(){$('#cAuto').classList.toggle('off',!autoRead);$('#cAuto').innerHTML=autoRead?'&#128266; Auto-read':'&#128263; Auto-read off';}
 paintAuto();
 /* periodic table: zoom with + / - / Fit buttons, pinch, or ctrl+wheel; drag to pan */
+
+const PT_INTRO=[
+ 'This is the periodic table. It is a map of all the elements, the different kinds of atoms that everything is made of.',
+ 'The elements are lined up in order by atomic number. That is the number of protons in the atom. Hydrogen is number one, in the top left corner. Then count up, left to right, like reading a book.',
+ 'Each row going across is called a period. Every time you go down a row, the atoms have one more shell of electrons.',
+ 'Each column going down is called a group. Elements in the same column have the same number of electrons on their outer shell, so they act alike.',
+ 'That is why it is called periodic. The pattern repeats, and a new row starts right where the pattern starts over.',
+ 'The two long rows at the bottom are the lanthanides and the actinides. They really belong in the middle of the table, but then it would be too wide. So we pull them out and tuck them underneath.',
+ 'See the staircase that zigzags down on the right? Metals are on the left side of it. Nonmetals are on the right. And the metalloids sit right along the stairs.',
+ 'The colors show each element\u2019s family. Squares with the same color are cousins that act alike. Tap a color in the key to see its family.',
+ 'Now tap any element to open it.'
+];
+const PT_FAM={
+ alk:['Alkali metals','Alkali metals. Soft, shiny metals that react very strongly. Sodium is one.'],
+ aea:['Alkaline earth metals','Alkaline earth metals. Harder than the alkali metals, and less reactive. Calcium is one.'],
+ tm:['Transition metals','Transition metals. Tough, shiny metals that carry electricity well. Iron, copper, and gold are transition metals.'],
+ pt:['Post-transition metals','Post-transition metals. Softer metals that sit after the transition metals. Aluminum, tin, and lead are in this family.'],
+ mt:['Metalloids','Metalloids. Part metal and part nonmetal. Silicon is a metalloid.'],
+ nm:['Nonmetals','Nonmetals. Not shiny, and they do not carry electricity well. Carbon and oxygen are nonmetals.'],
+ hal:['Halogens','Halogens. Very reactive nonmetals. Chlorine is a halogen.'],
+ nob:['Noble gases','Noble gases. They hardly ever react with anything. Helium and neon are noble gases.'],
+ lan:['Lanthanides','Lanthanides. A row of shiny metals pulled out from the main table. Neodymium, used in strong magnets, is one.'],
+ act:['Actinides','Actinides. Another pulled-out row. They are all radioactive. Uranium is an actinide.']
+};
+let ptSaid=false,ptFam='',ptRun=0;
+function ptBuildInfo(){
+  if($('#ptInfoBody').children.length)return;
+  $('#ptInfoBody').innerHTML=PT_INTRO.map((t,i)=>'<p data-i="'+i+'">'+t+'</p>').join('');
+  $('#ptKey').innerHTML=Object.keys(PT_FAM).map(k=>'<button data-k="'+k+'" style="background:'+CAT[k][1]+'">'+PT_FAM[k][0]+'</button>').join('');
+}
+function ptMark(i){const bd=$('#ptInfoBody');document.querySelectorAll('#ptInfoBody p').forEach((p,j)=>{p.classList.toggle('on',j===i);if(j===i)bd.scrollTop=Math.max(0,p.offsetTop-bd.offsetTop-6);});}
+function ptHear(){
+  ptBuildInfo();$('#ptInfo').classList.remove('shut');$('#ptTog').textContent='Hide';
+  const items=PT_INTRO.map(t=>[t,'en-US']);
+  if(!opt.sound||!opt.voice)return;
+  ptSpeakSeq(items);
+}
+function ptSpeakSeq(items){
+  // one paragraph at a time so the matching paragraph can be highlighted
+  const my=++ptRun;let i=0;
+  const next=()=>{
+    if(ptRun!==my||!$('#ptable').classList.contains('show')||i>=items.length){if(ptRun===my)ptMark(-1);return;}
+    ptMark(i);const it=items[i++];
+    speakSeq([it],()=>{if(ptRun===my)setTimeout(next,250);});
+  };
+  next();
+}
+function ptStop(){ptRun++;ptMark(-1);try{seqTok++;clearTimeout(speakTimer);window.speechSynthesis.cancel();}catch(e){}}
+function ptFamily(k){
+  const g=$('#ptGrid');
+  if(ptFam===k){ptFam='';g.classList.remove('dim');g.querySelectorAll('.pt.hi').forEach(b=>b.classList.remove('hi'));document.querySelectorAll('#ptKey button').forEach(b=>b.classList.remove('sel'));return;}
+  ptFam=k;g.classList.add('dim');$('#ptInfo').classList.add('shut');$('#ptTog').textContent='Show';
+  g.querySelectorAll('.pt').forEach(b=>{const e=ELDATA[+b.dataset.z-1];b.classList.toggle('hi',e.cat===k);});
+  document.querySelectorAll('#ptKey button').forEach(b=>b.classList.toggle('sel',b.dataset.k===k));
+  ptRun++;ptMark(-1);speakText(PT_FAM[k][1],0,'en-US');
+}
 let PZ=1,ptMoved=false;
 function ptApply(z,cx,cy){
   const sc=$('#ptScroll'),g=$('#ptGrid');
@@ -2951,8 +3027,15 @@ function ptOpen(){
   if(!$('#ptGrid').children.length)buildTable();
   $('#ptable').classList.add('show');
   ptApply(1,0,0);$('#ptScroll').scrollLeft=0;$('#ptScroll').scrollTop=0;
+  ptBuildInfo();
+  if(ptFam)ptFamily(ptFam);
+  if(!ptSaid){ptSaid=true;$('#ptInfo').classList.remove('shut');$('#ptTog').textContent='Hide';if(autoRead)setTimeout(ptHear,350);}
+  else{$('#ptInfo').classList.add('shut');$('#ptTog').textContent='Show';}
 }
 $('#cTable').addEventListener('click',ptOpen);
+$('#ptHear').addEventListener('click',ptHear);
+$('#ptTog').addEventListener('click',()=>{const sh=$('#ptInfo').classList.toggle('shut');$('#ptTog').textContent=sh?'Show':'Hide';});
+$('#ptKey').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ptFamily(b.dataset.k);});
 $('#ptPlus').addEventListener('click',()=>ptZoomBy(1.5));
 $('#ptMinus').addEventListener('click',()=>ptZoomBy(1/1.5));
 $('#ptFit').addEventListener('click',()=>{ptApply(1,0,0);$('#ptScroll').scrollLeft=0;$('#ptScroll').scrollTop=0;});
@@ -2979,8 +3062,8 @@ $('#ptFit').addEventListener('click',()=>{ptApply(1,0,0);$('#ptScroll').scrollLe
   sc.addEventListener('pointerup',up);sc.addEventListener('pointercancel',up);
   sc.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const r=sc.getBoundingClientRect();ptApply(PZ*(e.deltaY<0?1.12:1/1.12),e.clientX-r.left,e.clientY-r.top);},{passive:false});
 })();
-$('#ptClose').addEventListener('click',()=>$('#ptable').classList.remove('show'));
-$('#ptGrid').addEventListener('click',e=>{const b=e.target.closest('.pt');if(!b||ptMoved){ptMoved=false;return;}$('#ptable').classList.remove('show');chartGo(+b.dataset.z,true);});
+$('#ptClose').addEventListener('click',()=>{ptStop();$('#ptable').classList.remove('show');});
+$('#ptGrid').addEventListener('click',e=>{const b=e.target.closest('.pt');if(!b||ptMoved){ptMoved=false;return;}ptStop();$('#ptable').classList.remove('show');chartGo(+b.dataset.z,true);});
 function paintPL(){document.querySelectorAll('#plvSeg button').forEach(b=>b.classList.toggle('on',b.dataset.p===PL));}
 document.querySelectorAll('#plvSeg button').forEach(b=>b.addEventListener('click',()=>{PL=b.dataset.p;store.set('sf-plvl',PL);paintPL();}));
 paintPL();
