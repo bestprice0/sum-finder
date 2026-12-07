@@ -1107,7 +1107,8 @@ const EN_JUNK=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good n
 function enOptions(vs){
   const L=vs.filter(v=>/^en[-_](US|GB|AU|CA|IE|IN|ZA)$/i.test(v.lang)&&!EN_JUNK.test(v.name||''));
   const rank=v=>(/google/i.test(v.name)?0:/premium|enhanced/i.test(v.name)?1:/siri/i.test(v.name)?2:3)*10+(/^en[-_]US$/i.test(v.lang)?0:5);
-  return L.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
+  const seen={};
+  return L.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]).filter(v=>{const k=String(v.name).toLowerCase().replace(/\s*\((enhanced|premium|compact)\)\s*/,'').trim();if(seen[k])return false;seen[k]=1;return true;}); // same voice listed twice (compact + enhanced) shows once
 }
 function zhOptions(vs){const z=vs.filter(v=>/^zh/i.test(v.lang));const g=z.filter(v=>/google|ting/i.test(v.name));return g.length?g:z;}
 // Some Chinese voices (Ting-Ting on newer iPads) never make a sound. When nothing starts we try the next voice and remember the silent one.
@@ -3373,7 +3374,7 @@ function enPickNew(){
     if(!enVoice)pickVoice();
     const cur=enVoice?vs.findIndex(v=>v.name===enVoice.name):-1,nx=(cur+1)%vs.length,v=vs[nx];
     enVoice=v;store.set('sf-ven',v.name);
-    $('#enPick').textContent='\u{1F1FA}\u{1F1F8} '+v.name+' ('+(nx+1)+'/'+vs.length+') - tap for next';
+    $('#enPick').textContent='\u{1F1FA}\u{1F1F8} '+v.name+' ['+String(v.lang||'').replace('_','-')+'] ('+(nx+1)+'/'+vs.length+') - tap for next';
     seqTok++;clearTimeout(speakTimer);
     try{ss.cancel();}catch(e){}
     setTimeout(()=>{try{ss.resume();}catch(e){}const u=new SpeechSynthesisUtterance('Hello! Let us learn about atoms and numbers.');u.voice=v;u.lang=String(v.lang||'en-US').replace('_','-');u.rate=.9;u.volume=1;try{ss.speak(u);}catch(e){}},150);
