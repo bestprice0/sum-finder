@@ -539,6 +539,7 @@ td{padding:7px 4px;border-top:1px solid #dcecf7}
       <label class="tog" id="pinLbl"><input type="checkbox" id="pinOpt"> Pinyin</label>
       <button class="pill" id="progBtn">&#128200; Progress</button>
       <button class="pill" id="voiceTest">&#128266; Test voice</button>
+      <button class="pill" id="enPick">&#127482;&#127480; English voice</button>
       <button class="pill" id="zhPick">&#127464;&#127475; Chinese voice</button>
     </div>
   </section>
@@ -1102,6 +1103,12 @@ function voiceScore(v,lang){
   return sc;
 }
 // Chinese voices you can pick: the Google ones and Ting-Ting (if none of those are installed, every Chinese voice)
+const EN_JUNK=/^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|grandma|grandpa|rocko|shelley|flo|eddy|reed|sandy)\b/i;
+function enOptions(vs){
+  const L=vs.filter(v=>/^en[-_](US|GB|AU|CA|IE|IN|ZA)$/i.test(v.lang)&&!EN_JUNK.test(v.name||''));
+  const rank=v=>(/google/i.test(v.name)?0:/premium|enhanced/i.test(v.name)?1:/siri/i.test(v.name)?2:3)*10+(/^en[-_]US$/i.test(v.lang)?0:5);
+  return L.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
+}
 function zhOptions(vs){const z=vs.filter(v=>/^zh/i.test(v.lang));const g=z.filter(v=>/google|ting/i.test(v.name));return g.length?g:z;}
 // Some Chinese voices (Ting-Ting on newer iPads) never make a sound. When nothing starts we try the next voice and remember the silent one.
 // how this voice makes sound on this iPad: b = voice + language, v = voice only, l = language only (found by the Chinese voice button)
@@ -1138,6 +1145,7 @@ function zhWatch(u,vo,text,onNew){
 function bestVoice(vs,lang){
   if(lang==='zh'){const zv=zhOptions(vs),bad=zhBadList(),ok=v=>bad.indexOf(v.name)<0;const sv=store.get('sf-vzh2','');const mine=sv&&zv.find(v=>v.name===sv&&ok(v));return mine||zv.find(v=>/google/i.test(v.name)&&ok(v))||zv.find(v=>/ting/i.test(v.name)&&ok(v))||zv.find(ok)||zv[0]||null;} // always one voice ready: your saved pick, else a Google voice, else Ting-Ting, skipping any voice that stayed silent
   const L=vs.filter(v=>new RegExp('^'+lang,'i').test(v.lang));
+  if(lang==='en'){const sv=store.get('sf-ven','');const mine=sv&&L.find(v=>v.name===sv);if(mine)return mine;}
   let best=null,bs=-1;
   for(const v of L){const sc=voiceScore(v,lang);if(sc>bs){bs=sc;best=v;}}
   return best;
@@ -3358,6 +3366,20 @@ function zhPickNew(){
   }catch(e){}
 }
 $('#zhPick').addEventListener('click',zhPickNew);
+function enPickNew(){
+  try{
+    const ss=window.speechSynthesis,vs=enOptions(ss.getVoices());
+    if(!vs.length){$('#enPick').textContent='No English voices found';return;}
+    if(!enVoice)pickVoice();
+    const cur=enVoice?vs.findIndex(v=>v.name===enVoice.name):-1,nx=(cur+1)%vs.length,v=vs[nx];
+    enVoice=v;store.set('sf-ven',v.name);
+    $('#enPick').textContent='\u{1F1FA}\u{1F1F8} '+v.name+' ('+(nx+1)+'/'+vs.length+') - tap for next';
+    seqTok++;clearTimeout(speakTimer);
+    try{ss.cancel();}catch(e){}
+    setTimeout(()=>{try{ss.resume();}catch(e){}const u=new SpeechSynthesisUtterance('Hello! Let us learn about atoms and numbers.');u.voice=v;u.lang=String(v.lang||'en-US').replace('_','-');u.rate=.9;u.volume=1;try{ss.speak(u);}catch(e){}},150);
+  }catch(e){}
+}
+$('#enPick').addEventListener('click',enPickNew);
 document.createElement('i').addEventListener('click',()=>{
   try{
     const ss=window.speechSynthesis;
